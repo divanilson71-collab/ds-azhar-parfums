@@ -1,2 +1,6 @@
 [functions.mercado-pago]
 verify_jwt = false
+
+[functions.mercado-livre]
+# Callback externo; rotas de início e status validam sessão e store_admin na função.
+verify_jwt = false
