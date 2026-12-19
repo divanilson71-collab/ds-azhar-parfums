@@ -11,12 +11,12 @@ globalThis.fetch=async (input,options={})=>{
  const u=new URL(input),h=new Headers(options.headers),method=options.method||'GET';
  if(u.pathname==='/auth/v1/user')return h.get('authorization')==='Bearer admin-test'?Response.json({id:owner,app_metadata:{store_admin:true}}):Response.json({error:'unauthorized'},{status:401});
  if(u.pathname==='/rest/v1/ml_oauth_states'){
-   if(method==='POST'){const row=JSON.parse(options.body);stateRows.set(row.state_hash,row);return new Response(null,{status:204});}
+   if(method==='POST'){const row=JSON.parse(options.body);stateRows.set(row.state_hash,row);return new Response(null,{status:201});}
    if(method==='DELETE'&&u.searchParams.has('state_hash')){const k=u.searchParams.get('state_hash').slice(3),row=stateRows.get(k);stateRows.delete(k);return Response.json(row&&new Date(row.expires_at)>new Date()?[row]:[]);}
    return new Response(null,{status:204});
  }
  if(u.pathname==='/rest/v1/ml_connection'){
-   if(method==='POST'){connection=JSON.parse(options.body);return new Response(null,{status:204});}
+   if(method==='POST'){connection=JSON.parse(options.body);return new Response(null,{status:201});}
    if(!connection)return Response.json([]);
    const {sealed_tokens,owner_id,...metadata}=connection;return Response.json([metadata]);
  }

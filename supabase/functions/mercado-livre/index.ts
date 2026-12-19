@@ -28,7 +28,9 @@ function serverHeaders(){
 async function db(path,options={}){
   const r=await fetch(PROJECT+"/rest/v1/"+path,{...options,headers:{...serverHeaders(),"Content-Type":"application/json",...(options.headers||{})},redirect:"error"});
   if(!r.ok)throw Error("storage");
-  return r.status===204?null:await r.json();
+  // PostgREST return=minimal can produce 201 Created with an empty body.
+  const content=await r.text();
+  return content.trim()?JSON.parse(content):null;
 }
 async function admin(req){
   const bearer=req.headers.get("authorization")||"";
