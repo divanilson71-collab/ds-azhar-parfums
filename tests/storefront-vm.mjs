@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../loja-com-fotos.html',import.meta.url),'utf8');
+const code=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const rows=[{id:'asad',price_cents:22990,available:false},{id:'fakhar',price_cents:19990,available:false},{id:'yara',price_cents:16000,available:true},{id:'khamrah',price_cents:19990,available:false},{id:'9pm',price_cents:24990,available:false}];
+class Element{constructor(){this.children=[];this.value='';this.textContent='';this.hidden=false;this.style={};this.disabled=false;this.innerHTML=''}replaceChildren(){this.children=[];this.textContent=''}append(...a){this.children.push(...a)}addEventListener(){}setAttribute(){}scrollIntoView(){}focus(){this.focused=true}showModal(){this.open=true}close(){this.open=false}}
+let fail=false,testMode=false,lastURL='',posts=0;
+const els=new Map();const get=id=>{if(!els.has(id))els.set(id,new Element());return els.get(id)};
+get('delivery').value='pickup';
+const ctx=vm.createContext({document:{getElementById:get,createElement:()=>new Element(),createTextNode:t=>t},location:{origin:'https://ds-azhar-parfums.onrender.com',pathname:'/',search:'',hash:'',assign:u=>lastURL=u},window:{location:{assign:u=>lastURL=u},open:()=>{}},URL,URLSearchParams,AbortSignal,FormData:class{get(k){return k==='name'?'Teste':'teste@example.invalid'}},navigator:{},requestAnimationFrame:()=>{},console,fetch:async (url,opts={})=>{if(url.includes('/rest/v1/products?'))return {ok:!fail,json:async()=>rows};if(url.includes('mercado-pago')){if(opts.method==='POST'){posts++;return {ok:true,json:async()=>({url:'https://example.invalid/'})}}return {ok:true,json:async()=>({enabled:true,test:testMode})}}throw Error('unexpected external request')},setTimeout,clearTimeout});
+const run=s=>vm.runInContext(s,ctx);
+run(code);await new Promise(resolve=>setImmediate(resolve));
+assert.match(get('catalogStatus').textContent,/Preços consultados/);assert.match(get('heroYaraPrice').textContent,/160,00/);assert.match(get('products').innerHTML,/Comprar online/);
+assert.equal(get('orderButton').disabled,true);
+run('add(2);changeQty(2,1);changeQty(2,-1)');assert.equal(get('cartCount').textContent,1);assert.equal(get('items').children.length,1);assert.equal(get('orderButton').disabled,false);
+get('delivery').value='shipping';get('delivery').onchange();assert.equal(get('cepField').hidden,false);assert.equal(get('shippingCep').required,true);
+get('shippingCep').value='12';get('orderForm').onsubmit({preventDefault(){}});assert.match(get('orderError').textContent,/CEP válido/);assert.equal(lastURL,'');
+get('shippingCep').value='13480-000';get('orderForm').onsubmit({preventDefault(){}});assert.equal(new URL(lastURL).hostname,'wa.me');assert.match(new URL(lastURL).searchParams.get('text'),/1 × Lattafa Yara/);assert.match(new URL(lastURL).searchParams.get('text'),/CEP: 13480000/);
+get('delivery').value='pickup';get('delivery').onchange();get('orderForm').onsubmit({preventDefault(){}});assert.match(new URL(lastURL).searchParams.get('text'),/Retirada em Limeira/);assert.equal(get('shippingCep').required,false);assert.equal(posts,0);
+run('buy(2)');assert.equal(get('checkoutDialog').open,true);lastURL='';await get('checkoutForm').onsubmit({preventDefault(){}});assert.equal(lastURL,'');assert.equal(posts,1);assert.match(get('checkoutError').textContent,/Não foi possível/);
+fail=true;await run('syncCatalog()');assert.match(get('catalogStatus').textContent,/indisponível/);assert.equal(get('heroYaraPrice').textContent,'Consulte o valor');assert.doesNotMatch(get('products').innerHTML,/Comprar online/);
+get('orderForm').onsubmit({preventDefault(){}});assert.doesNotMatch(new URL(lastURL).searchParams.get('text'),/R\$/);
+fail=false;testMode=true;await run('syncCatalog()');await run('loadCheckout()');assert.doesNotMatch(get('products').innerHTML,/Comprar online/);
+assert.doesNotMatch(html,/id="pixKey"/);assert.match(html,/<head>/);assert.match(html,/<noscript>/);assert.match(html,/name="twitter:card"/);
+run('clearCart()');assert.equal(get('orderButton').disabled,true);
+console.log('PASS: catálogo, falha de rede, quantidade, CEP, retirada/entrega, WhatsApp simulado, bloqueio de redirecionamento inválido, modo teste oculto, Pix após confirmação e metadados SEO.');
